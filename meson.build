@@ -499,7 +499,9 @@ statx_code = '''
     return statx (AT_FDCWD, "/", AT_SYMLINK_NOFOLLOW, STATX_BASIC_STATS | STATX_BTIME, &stat_buf);
   }
   '''
-if host_system != 'android' and cc.compiles(statx_code, name : 'statx() test')
+# The declaration alone is not sufficient when the target libc is older
+# than its headers. Check that the target linker can resolve statx().
+if host_system != 'android' and cc.links(statx_code, name : 'statx() test')
   glib_conf.set('HAVE_STATX', 1)
 endif
 
@@ -615,11 +617,14 @@ if cc.get_id() == 'gcc' or cc.get_id() == 'clang'
     '-Wno-string-plus-int',
   ]
   warning_cxx_args = warning_common_args
-  warning_c_link_args = [
-    '-Wl,-z,nodelete',
-  ]
-  if get_option('bsymbolic_functions')
-    warning_c_link_args += ['-Wl,-Bsymbolic-functions']
+  warning_c_link_args = []
+  # GNU ELF loader and symbol-binding options do not have the same
+  # semantics on Mach-O. Apple targets were normalized above.
+  if host_system != 'darwin'
+    warning_c_link_args += ['-Wl,-z,nodelete']
+    if get_option('bsymbolic_functions')
+      warning_c_link_args += ['-Wl,-Bsymbolic-functions']
+    endif
   endif
 elif cc.get_id() == 'msvc'
   warning_c_args = [
@@ -2331,7 +2336,7 @@ if libintl.found() and libintl.type_name() != 'internal'
     libintl_deps += [libintl]
   else
     libintl_iconv = cc.find_library('iconv', required : false)
-    if libintl_iconv.found() and cc.has_function('ngettext', args : osx_ldflags, dependencies : [libintl, libintl_iconv])
+    if libintl_iconv.found() and cc.has_function('ngettext', args : osx_ldflags, dependencies : [libintl, libintl_iconv], prefix: libintl_prefix)
       libintl_deps += [libintl, libintl_iconv]
     else
       libintl_pthread = cc.find_library('pthread', required : false)
@@ -2836,13 +2841,13 @@ if host_system == 'linux'
 endif
 
 summary({
-  'xattr' : xattr_dep.length() > 0,
+  'xattr' : glib_conf.has('HAVE_XATTR'),
   'man-pages' : get_option('man-pages'),
   'dtrace' : enable_dtrace,
   'systemtap' : enable_systemtap,
   'sysprof' : libsysprof_capture_dep.found(),
   'documentation' : get_option('documentation'),
-  'bsymbolic_functions' : get_option('bsymbolic_functions'),
+  'bsymbolic_functions' : '-Wl,-Bsymbolic-functions' in glib_link_flags,
   'force_posix_threads' : get_option('force_posix_threads'),
   'tests' : get_option('tests'),
   'installed_tests' : get_option('installed_tests'),

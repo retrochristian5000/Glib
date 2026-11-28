@@ -38,7 +38,6 @@ if host_system not in ['windows', 'android']
 endif
 
 network_libs = [ ]
-network_args = [ ]
 if host_system != 'windows'
   # res_query()
   res_query_test = '''#include <resolv.h>
@@ -50,16 +49,16 @@ if host_system != 'windows'
                            #include <arpa/nameser.h>
                         ''' + res_query_test
   if not cc.links(res_query_test_full, name : 'res_query()')
-    if cc.links(res_query_test_full, args : '-lresolv', name : 'res_query() in -lresolv')
-      network_libs += [ cc.find_library('resolv') ]
-      network_args += [ '-lresolv' ]
-    elif cc.links(res_query_test, args : '-lbind', name : 'res_query() in -lbind')
-      network_libs += [ cc.find_library('bind') ]
-      network_args += [ '-lbind' ]
-    elif cc.links(res_query_test, args : '-lsocket', name : 'res_query() in -lsocket')
-      network_libs += [ cc.find_library('socket') ]
-      network_args += [ '-lsocket' ]
-    else
+    # Use the same dependency objects for the link probes and libgio.
+    # Keep the established library search order and target headers.
+    foreach libname : ['resolv', 'bind', 'socket']
+      network_dep = cc.find_library(libname, required : false)
+      if network_dep.found() and cc.links(res_query_test_full, dependencies : network_dep, name : 'res_query() in -l' + libname)
+        network_libs += [network_dep]
+        break
+      endif
+    endforeach
+    if network_libs.length() == 0
       error('Could not find res_query()')
     endif
   endif
@@ -70,10 +69,10 @@ if host_system != 'windows'
                    int main (int argc, char ** argv) {
                      return socket(1, 2, 3);
                    }'''
-  if not cc.links(socket_test, name : 'socket()')
-    if cc.links(socket_test, args : '-lsocket', name : 'socket() in -lsocket')
-      network_libs += [ cc.find_library('socket') ]
-      network_args += [ '-lsocket' ]
+  if not cc.links(socket_test, dependencies : network_libs, name : 'socket()')
+    socket_dep = cc.find_library('socket', required : false)
+    if socket_dep.found() and cc.links(socket_test, dependencies : network_libs + [socket_dep], name : 'socket() in -lsocket')
+      network_libs += [socket_dep]
     else
       error('Could not find socket()')
     endif
@@ -83,7 +82,7 @@ if host_system != 'windows'
   if cc.links('''#include <resolv.h>
                  int main (int argc, char ** argv) {
                    return dn_comp(NULL, NULL, 0, NULL, NULL) == -1;
-                 } ''', args : network_args, name : 'dn_comp()')
+                 } ''', dependencies : network_libs, name : 'dn_comp()')
     glib_conf.set('HAVE_DN_COMP', 1)
   endif
 
@@ -96,7 +95,7 @@ if host_system != 'windows'
                    struct __res_state res;
                    res_nclose(&res);
                    return 0;
-                 }''', args : network_args, name : 'res_nclose()')
+                 }''', dependencies : network_libs, name : 'res_nclose()')
     glib_conf.set('HAVE_RES_NCLOSE', 1)
   endif
 
@@ -109,7 +108,7 @@ if host_system != 'windows'
                    struct __res_state res;
                    res_ndestroy(&res);
                    return 0;
-                 }''', args : network_args, name : 'res_ndestroy()')
+                 }''', dependencies : network_libs, name : 'res_ndestroy()')
     glib_conf.set('HAVE_RES_NDESTROY', 1)
   endif
 
@@ -121,7 +120,7 @@ if host_system != 'windows'
                  int main (int argc, char ** argv) {
                    struct __res_state res;
                    return res_ninit(&res);
-                 }''', args : network_args, name : 'res_ninit()')
+                 }''', dependencies : network_libs, name : 'res_ninit()')
     glib_conf.set('HAVE_RES_NINIT', 1)
   endif
 
@@ -133,7 +132,7 @@ if host_system != 'windows'
                  int main (int argc, char ** argv) {
                    struct __res_state res;
                    return res_nquery(&res, "test", 0, 0, (void *)0, 0);
-                 }''', args : network_args, name : 'res_nquery()')
+                 }''', dependencies : network_libs, name : 'res_nquery()')
     glib_conf.set('HAVE_RES_NQUERY', 1)
   endif
 
