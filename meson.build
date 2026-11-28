@@ -154,12 +154,13 @@ glib_localstatedir = glib_prefix / get_option('localstatedir')
 
 if get_option('runtime_dir') != ''
   glib_runstatedir = glib_prefix / get_option('runtime_dir')
+elif host_system == 'darwin' and subsystem == 'macos'
+  # macOS uses /var/run for system runtime state, not Linux's /run.
+  # Keep this unprefixed so clients can find system services.
+  glib_runstatedir = '/var/run'
 else
-  # While we’d normally prefix directories like this with, for example,
-  # glib_localstatedir, `/run` is a bit different in that it’s for runtime state
-  # rather than data files, so it’s typically functionally useless to use a
-  # prefixed version. No other processes will be using it. So we default to the
-  # unprefixed system `/run` directory.
+  # System runtime state must be shared with other processes, so keep
+  # the default unprefixed rather than relative to the install prefix.
   glib_runstatedir = '/run'
 endif
 

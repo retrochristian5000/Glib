@@ -20,7 +20,7 @@ option('gio_module_dir',
 option('runtime_dir',
        type: 'string',
        value: '',
-       description: 'Directory for transient runtime state [default: /run]')
+       description: 'Directory for transient runtime state [default: /var/run on macOS, /run otherwise]')
 
 option('selinux',
        type : 'feature',
