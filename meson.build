@@ -2354,42 +2354,79 @@ endif
 # implementations. This could be extended if issues are found in some platforms.
 libintl_deps = []
 libintl_prefix = '#include <libintl.h>'
-libintl = dependency('intl', required: false)
-if libintl.found() and libintl.type_name() != 'internal'
-  # libintl supports different threading APIs, which may not
-  # require additional flags, but it defaults to using pthreads if
-  # found. Meson's "threads" dependency does not allow you to
-  # prefer pthreads. We may not be using pthreads for glib itself
-  # either so just link the library to satisfy libintl rather than
-  # also defining the macros with the -pthread flag.
-  #
-  # Meson's builtin dependency lookup as of 0.60.0 doesn't check for
-  # pthread, so we do this manually here.
-  if cc.has_function('ngettext', dependencies : libintl, prefix: libintl_prefix)
-    libintl_deps += [libintl]
-  else
-    libintl_iconv = cc.find_library('iconv', required : false)
-    if libintl_iconv.found() and cc.has_function('ngettext', args : osx_ldflags, dependencies : [libintl, libintl_iconv], prefix: libintl_prefix)
-      libintl_deps += [libintl, libintl_iconv]
+whp_gettext_prefix = get_option('whp_gettext_prefix')
+if whp_gettext_prefix != ''
+  if host_system != 'darwin' or subsystem != 'macos' or meson.is_cross_build()
+    error('whp_gettext_prefix requires a native macOS build')
+  endif
+  if not fs.is_absolute(whp_gettext_prefix)
+    error('whp_gettext_prefix must be an absolute path')
+  endif
+  intl_header = whp_gettext_prefix / 'include/libintl.h'
+  intl_library = whp_gettext_prefix / 'lib/libintl.dylib'
+  if not fs.is_file(intl_header) or not fs.is_file(intl_library)
+    error('Incomplete selected gettext provider: ' + whp_gettext_prefix)
+  endif
+  # Select the library by absolute path rather than falling back to a
+  # different -lintl provider from the default linker search directories.
+  libintl = declare_dependency(
+    compile_args: ['-I' + (whp_gettext_prefix / 'include')],
+    link_args: [intl_library],
+  )
+  if not cc.links('''
+      #include <libintl.h>
+      int main(void) {
+        return gettext("test") == 0 ||
+               ngettext("one", "many", 2) == 0 ||
+               dcgettext("glib20", "test", 0) == 0 ||
+               bindtextdomain("glib20", ".") == 0 ||
+               textdomain("glib20") == 0;
+      }
+    ''', dependencies: libintl, name: 'selected gettext runtime')
+    error('Selected gettext headers/library cannot link for this macOS target: ' + whp_gettext_prefix)
+  endif
+  libintl_deps = [libintl]
+  have_bind_textdomain_codeset = cc.has_function('bind_textdomain_codeset',
+    dependencies: libintl, prefix: libintl_prefix)
+  message('WHP gettext runtime: ' + intl_library)
+else
+  libintl = dependency('intl', required: false)
+  if libintl.found() and libintl.type_name() != 'internal'
+    # libintl supports different threading APIs, which may not
+    # require additional flags, but it defaults to using pthreads if
+    # found. Meson's "threads" dependency does not allow you to
+    # prefer pthreads. We may not be using pthreads for glib itself
+    # either so just link the library to satisfy libintl rather than
+    # also defining the macros with the -pthread flag.
+    #
+    # Meson's builtin dependency lookup as of 0.60.0 doesn't check for
+    # pthread, so we do this manually here.
+    if cc.has_function('ngettext', dependencies : libintl, prefix: libintl_prefix)
+      libintl_deps += [libintl]
     else
-      libintl_pthread = cc.find_library('pthread', required : false)
-      if libintl_pthread.found() and cc.has_function('ngettext', dependencies : [libintl, libintl_pthread], prefix: libintl_prefix)
-        libintl_deps += [libintl, libintl_pthread]
+      libintl_iconv = cc.find_library('iconv', required : false)
+      if libintl_iconv.found() and cc.has_function('ngettext', args : osx_ldflags, dependencies : [libintl, libintl_iconv], prefix: libintl_prefix)
+        libintl_deps += [libintl, libintl_iconv]
       else
-        libintl = disabler()
+        libintl_pthread = cc.find_library('pthread', required : false)
+        if libintl_pthread.found() and cc.has_function('ngettext', dependencies : [libintl, libintl_pthread], prefix: libintl_prefix)
+          libintl_deps += [libintl, libintl_pthread]
+        else
+          libintl = disabler()
+        endif
       endif
     endif
   endif
-endif
 
-if libintl.found() and libintl.type_name() != 'internal'
-  have_bind_textdomain_codeset = cc.has_function('bind_textdomain_codeset', dependencies: libintl_deps, prefix: libintl_prefix)
-else
-  # using proxy-libintl fallback
-  libintl = dependency('intl', allow_fallback: true)
-  assert(libintl.type_name() == 'internal')
-  libintl_deps = [libintl]
-  have_bind_textdomain_codeset = true  # proxy-libintl supports it
+  if libintl.found() and libintl.type_name() != 'internal'
+    have_bind_textdomain_codeset = cc.has_function('bind_textdomain_codeset', dependencies: libintl_deps, prefix: libintl_prefix)
+  else
+    # using proxy-libintl fallback
+    libintl = dependency('intl', allow_fallback: true)
+    assert(libintl.type_name() == 'internal')
+    libintl_deps = [libintl]
+    have_bind_textdomain_codeset = true  # proxy-libintl supports it
+  endif
 endif
 
 glib_conf.set('HAVE_BIND_TEXTDOMAIN_CODESET', have_bind_textdomain_codeset)

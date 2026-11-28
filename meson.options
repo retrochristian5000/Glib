@@ -103,6 +103,11 @@ option('installed_tests',
        value : false,
        description : 'enable installed tests')
 
+option('whp_gettext_prefix',
+       type : 'string',
+       value : '',
+       description : 'Explicit native macOS gettext runtime prefix (empty uses normal discovery)')
+
 option('nls',
        type : 'feature',
        value : 'auto',
