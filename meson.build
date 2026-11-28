@@ -2244,26 +2244,34 @@ endif
 
 # FIXME: we should make it print the result and always return 0, so that
 # the output in meson shows up as green
-# volatile is needed here to avoid optimisations in the test
+# Compare integer addresses while both objects are alive. Use a volatile
+# function pointer and a subsequent volatile access to retain separate frames.
 stack_grows_check_prog = '''
-  volatile int *a = 0, *b = 0;
-  void f (int i) {
-    volatile int x = 5;
-    if (i == 0)
-      b = &x;
-    else
-      f (i - 1);
+  #include <stdint.h>
+  static int stack_direction (uintptr_t caller)
+  {
+    volatile int local = 0;
+    return (uintptr_t) &local > caller ? 0 : 1;
   }
-  int main () {
-    volatile int y = 7;
-    a = &y;
-    f (100);
-    return b > a ? 0 : 1;
+  int main (void)
+  {
+    volatile int local = 0;
+    int (*volatile probe) (uintptr_t) = stack_direction;
+    int direction = probe ((uintptr_t) &local);
+    (void) local;
+    return direction;
   }'''
 
 if cc_can_run
   rres = cc.run(stack_grows_check_prog, name : 'stack grows check')
-  growing_stack = rres.compiled() and rres.returncode() == 0
+  if not rres.compiled()
+    warning('Stack growth probe could not compile or link; using growing_stack external property (default: false). See meson-log.txt.')
+    growing_stack = meson.get_external_property('growing_stack', false)
+  elif rres.returncode() != 0 and rres.returncode() != 1
+    error('Stack growth probe terminated unexpectedly; see meson-log.txt.')
+  else
+    growing_stack = rres.returncode() == 0
+  endif
 else
   growing_stack = meson.get_external_property('growing_stack', false)
 endif
@@ -2590,6 +2598,9 @@ main (void)
 
 if cc_can_run
   rres = cc.run(cmdline_test_code, name : '/proc/self/cmdline')
+  if not rres.compiled() and host_system in ['darwin', 'linux']
+    warning('/proc/self/cmdline probe could not compile or link; see meson-log.txt. This is not a runtime filesystem availability result.')
+  endif
   have_proc_self_cmdline = rres.compiled() and rres.returncode() == 0
 else
   have_proc_self_cmdline = meson.get_external_property('have_proc_self_cmdline', false)
