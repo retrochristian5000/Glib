@@ -182,8 +182,11 @@ build_tests = get_option('tests') and (meson.can_run_host_binaries() or installe
 common_test_env = [
   'G_DEBUG=gc-friendly',
   'G_ENABLE_DIAGNOSTIC=1',
-  'MALLOC_CHECK_=2',
 ]
+
+if host_system == 'linux'
+  common_test_env += ['MALLOC_CHECK_=2']
+endif
 
 if get_option('werror')
   common_test_env += 'LINT_WARNINGS_ARE_ERRORS=1'
@@ -1045,24 +1048,27 @@ if host_system == 'qnx'
   glib_conf.set('HAVE_QNX', 1)
 endif
 
-# Check for futex(2)
-if cc.compiles('''#include <linux/futex.h>
-               #include <sys/syscall.h>
-               #include <unistd.h>
-               int main (int argc, char ** argv) {
-                 syscall (__NR_futex, NULL, FUTEX_WAKE, FUTEX_WAIT);
-                 return 0;
-               }''', name : 'futex(2) system call')
-  glib_conf.set('HAVE_FUTEX', 1)
-endif
-if cc.compiles('''#include <linux/futex.h>
-               #include <sys/syscall.h>
-               #include <unistd.h>
-               int main (int argc, char ** argv) {
-                 syscall (__NR_futex_time64, NULL, FUTEX_WAKE, FUTEX_WAIT);
-                 return 0;
-               }''', name : 'futex_time64(2) system call')
-  glib_conf.set('HAVE_FUTEX_TIME64', 1)
+# Linux syscall numbers are not a portable Unix ABI.
+if host_system == 'linux'
+  # Check for futex(2)
+  if cc.compiles('''#include <linux/futex.h>
+                 #include <sys/syscall.h>
+                 #include <unistd.h>
+                 int main (int argc, char ** argv) {
+                   syscall (__NR_futex, NULL, FUTEX_WAKE, FUTEX_WAIT);
+                   return 0;
+                 }''', name : 'futex(2) system call')
+    glib_conf.set('HAVE_FUTEX', 1)
+  endif
+  if cc.compiles('''#include <linux/futex.h>
+                 #include <sys/syscall.h>
+                 #include <unistd.h>
+                 int main (int argc, char ** argv) {
+                   syscall (__NR_futex_time64, NULL, FUTEX_WAKE, FUTEX_WAIT);
+                   return 0;
+                 }''', name : 'futex_time64(2) system call')
+    glib_conf.set('HAVE_FUTEX_TIME64', 1)
+  endif
 endif
 
 # Check for eventfd(2)
@@ -1088,18 +1094,20 @@ if cc.links('''#define _GNU_SOURCE
   glib_conf.set('HAVE_PPOLL', 1)
 endif
 
-# Check for pidfd_open(2)
-if cc.links('''#include <sys/syscall.h>
-               #include <sys/wait.h>
-               #include <linux/wait.h>
-               #include <unistd.h>
-               int main (int argc, char ** argv) {
-                 siginfo_t child_info = { 0, };
-                 syscall (SYS_pidfd_open, 0, 0);
-                 waitid (P_PIDFD, 0, &child_info, WEXITED | WNOHANG);
-                 return 0;
-               }''', name : 'pidfd_open(2) system call')
-  glib_conf.set('HAVE_PIDFD', 1)
+if host_system == 'linux'
+  # Check for pidfd_open(2)
+  if cc.links('''#include <sys/syscall.h>
+                 #include <sys/wait.h>
+                 #include <linux/wait.h>
+                 #include <unistd.h>
+                 int main (int argc, char ** argv) {
+                   siginfo_t child_info = { 0, };
+                   syscall (SYS_pidfd_open, 0, 0);
+                   waitid (P_PIDFD, 0, &child_info, WEXITED | WNOHANG);
+                   return 0;
+                 }''', name : 'pidfd_open(2) system call')
+    glib_conf.set('HAVE_PIDFD', 1)
+  endif
 endif
 
 # Check for __uint128_t (gcc) by checking for 128-bit division

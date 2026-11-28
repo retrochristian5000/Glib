@@ -6130,7 +6130,7 @@ ref_unix_signal_handler_unlocked (int signum)
   unix_signal_refcount[signum]++;
   if (unix_signal_refcount[signum] == 1)
     {
-      struct sigaction action;
+      struct sigaction action = { 0, };
       action.sa_handler = g_unix_signal_handler;
       sigemptyset (&action.sa_mask);
 #ifdef SA_RESTART

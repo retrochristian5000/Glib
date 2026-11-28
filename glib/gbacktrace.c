@@ -253,23 +253,33 @@ g_on_error_stack_trace (const gchar *prg_name)
 #ifdef HAVE_STACK_TRACE
   pid_t pid;
   gchar buf[16];
+#ifndef USE_LLDB
   gchar buf2[64];
+#endif
   const gchar *args[5] = { DEBUGGER, NULL, NULL, NULL, NULL };
   int status;
 
+  _g_snprintf (buf, sizeof (buf), "%u", (guint) getpid ());
+
+#ifdef USE_LLDB
+  /* macOS has no /proc/<pid>/exe. LLDB can resolve the image by PID. */
+  if (prg_name != NULL)
+    {
+      args[1] = prg_name;
+      args[2] = "-p";
+      args[3] = buf;
+    }
+  else
+    {
+      args[1] = "-p";
+      args[2] = buf;
+    }
+#else
   if (!prg_name)
     {
       _g_snprintf (buf2, sizeof (buf2), "/proc/%u/exe", (guint) getpid ());
       prg_name = buf2;
     }
-
-  _g_snprintf (buf, sizeof (buf), "%u", (guint) getpid ());
-
-#ifdef USE_LLDB
-  args[1] = prg_name;
-  args[2] = "-p";
-  args[3] = buf;
-#else
   args[1] = prg_name;
   args[2] = buf;
 #endif
