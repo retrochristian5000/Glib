@@ -999,22 +999,25 @@ endif
 
 # Dependencies used by executables below
 have_libelf = false
-libelf = dependency('libelf', version : '>= 0.8.12', required : false)
-if libelf.found() and get_option('libelf').allowed()
-  have_libelf = true
-else
-  # This fallback is necessary on *BSD. elfutils isn't the only libelf
-  # implementation, and *BSD usually includes their own libelf as a system
-  # library which doesn't have a corresponding .pc file.
-  libelf = cc.find_library('elf', required : get_option ('libelf'))
-  have_libelf = libelf.found()
-  have_libelf = have_libelf and cc.has_function('elf_begin', dependencies : libelf)
-  have_libelf = have_libelf and cc.has_function('elf_getshdrstrndx', dependencies : libelf)
-  have_libelf = have_libelf and cc.has_function('elf_getshdrnum', dependencies : libelf)
-  have_libelf = have_libelf and cc.has_header('libelf.h')
-  # This check is necessary for Solaris & illumos, where 32-bit libelf
-  # is incompatible with large-file mode, which meson forces to be enabled
-  have_libelf = have_libelf and cc.compiles('#include <libelf.h>', name: 'libelf.h')
+# A disabled feature must not probe pkg-config or a native library.
+if get_option('libelf').allowed()
+  libelf = dependency('libelf', version : '>= 0.8.12', required : false)
+  if libelf.found()
+    have_libelf = true
+  else
+    # This fallback is necessary on *BSD. elfutils isn't the only libelf
+    # implementation, and *BSD usually includes their own libelf as a system
+    # library which doesn't have a corresponding .pc file.
+    libelf = cc.find_library('elf', required : get_option('libelf'))
+    have_libelf = libelf.found()
+    have_libelf = have_libelf and cc.has_function('elf_begin', dependencies : libelf)
+    have_libelf = have_libelf and cc.has_function('elf_getshdrstrndx', dependencies : libelf)
+    have_libelf = have_libelf and cc.has_function('elf_getshdrnum', dependencies : libelf)
+    have_libelf = have_libelf and cc.has_header('libelf.h')
+    # This check is necessary for Solaris & illumos, where 32-bit libelf
+    # is incompatible with large-file mode, which meson forces to be enabled
+    have_libelf = have_libelf and cc.compiles('#include <libelf.h>', name: 'libelf.h')
+  endif
 endif
 
 if have_libelf
