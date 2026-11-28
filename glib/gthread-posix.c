@@ -74,7 +74,10 @@
 #include <sys/syscall.h>
 #endif
 
-#if (defined(HAVE_FUTEX) || defined(HAVE_FUTEX_TIME64)) && \
+/* Do not mix mutex-emulated GLib atomics with native atomic operations on
+ * the futex state word. Both paths must use the same atomic implementation. */
+#if defined(G_ATOMIC_LOCK_FREE) && \
+    (defined(HAVE_FUTEX) || defined(HAVE_FUTEX_TIME64)) && \
     (defined(HAVE_STDATOMIC_H) || defined(__ATOMIC_SEQ_CST))
 #define USE_NATIVE_MUTEX
 #endif
@@ -858,15 +861,15 @@ g_system_thread_get_name (char  *buffer,
 #include <stdatomic.h>
 
 #define exchange_acquire(ptr, new) \
-  atomic_exchange_explicit((atomic_uint *) (ptr), (new), __ATOMIC_ACQUIRE)
+  atomic_exchange_explicit((atomic_uint *) (ptr), (new), memory_order_acquire)
 #define compare_exchange_acquire(ptr, old, new) \
   atomic_compare_exchange_strong_explicit((atomic_uint *) (ptr), (old), (new), \
-                                          __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)
+                                          memory_order_acquire, memory_order_relaxed)
 
 #define exchange_release(ptr, new) \
-  atomic_exchange_explicit((atomic_uint *) (ptr), (new), __ATOMIC_RELEASE)
+  atomic_exchange_explicit((atomic_uint *) (ptr), (new), memory_order_release)
 #define store_release(ptr, new) \
-  atomic_store_explicit((atomic_uint *) (ptr), (new), __ATOMIC_RELEASE)
+  atomic_store_explicit((atomic_uint *) (ptr), (new), memory_order_release)
 
 #else
 
@@ -987,7 +990,7 @@ g_mutex_unlock_impl (GMutex *mutex)
 gboolean
 g_mutex_trylock_impl (GMutex *mutex)
 {
-  GMutexState empty = G_MUTEX_STATE_EMPTY;
+  guint empty = G_MUTEX_STATE_EMPTY;
 
   /* We don't want to touch the value at all unless we can move it from
    * exactly empty to owned.

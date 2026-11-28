@@ -383,6 +383,35 @@ G_GNUC_END_IGNORE_DEPRECATIONS
   g_assert_true (g_atomic_pointer_get (cspp) == csp);
 }
 
+static void
+test_integer_boundaries (void)
+{
+  gint value = G_MAXINT;
+
+  /* Exercise both the public macros and the exported ABI functions. */
+  g_atomic_int_inc (&value);
+  g_assert_cmpint (g_atomic_int_get (&value), ==, G_MININT);
+  g_assert_false (g_atomic_int_dec_and_test (&value));
+  g_assert_cmpint (g_atomic_int_get (&value), ==, G_MAXINT);
+  g_assert_cmpint (g_atomic_int_add (&value, 1), ==, G_MAXINT);
+  g_assert_cmpint (g_atomic_int_get (&value), ==, G_MININT);
+  g_assert_cmpint (g_atomic_int_add (&value, -1), ==, G_MININT);
+  g_assert_cmpint (g_atomic_int_get (&value), ==, G_MAXINT);
+
+  (g_atomic_int_inc) (&value);
+  g_assert_cmpint ((g_atomic_int_get) (&value), ==, G_MININT);
+  g_assert_false ((g_atomic_int_dec_and_test) (&value));
+  g_assert_cmpint ((g_atomic_int_get) (&value), ==, G_MAXINT);
+  g_assert_cmpint ((g_atomic_int_add) (&value, 1), ==, G_MAXINT);
+  g_assert_cmpint ((g_atomic_int_get) (&value), ==, G_MININT);
+  g_assert_cmpint ((g_atomic_int_add) (&value, -1), ==, G_MININT);
+  g_assert_cmpint ((g_atomic_int_get) (&value), ==, G_MAXINT);
+
+  (g_atomic_int_set) (&value, 1);
+  g_assert_true ((g_atomic_int_dec_and_test) (&value));
+  g_assert_cmpint ((g_atomic_int_get) (&value), ==, 0);
+}
+
 #define THREADS 10
 #define ROUNDS 10000
 
@@ -437,6 +466,7 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
 
   g_test_add_func ("/atomic/types", test_types);
+  g_test_add_func ("/atomic/integer-boundaries", test_integer_boundaries);
   g_test_add_func ("/atomic/threaded", test_threaded);
 
   return g_test_run ();

@@ -910,7 +910,8 @@ void
 (g_atomic_int_inc) (volatile gint *atomic)
 {
   pthread_mutex_lock (&g_atomic_lock);
-  (*atomic)++;
+  /* Match the modular arithmetic of the native atomic intrinsics. */
+  *atomic = (gint) ((guint) *atomic + 1u);
   pthread_mutex_unlock (&g_atomic_lock);
 }
 
@@ -920,7 +921,8 @@ gboolean
   gboolean is_zero;
 
   pthread_mutex_lock (&g_atomic_lock);
-  is_zero = --(*atomic) == 0;
+  *atomic = (gint) ((guint) *atomic - 1u);
+  is_zero = *atomic == 0;
   pthread_mutex_unlock (&g_atomic_lock);
 
   return is_zero;
@@ -986,7 +988,7 @@ gint
 
   pthread_mutex_lock (&g_atomic_lock);
   oldval = *atomic;
-  *atomic = oldval + val;
+  *atomic = (gint) ((guint) oldval + (guint) val);
   pthread_mutex_unlock (&g_atomic_lock);
 
   return oldval;

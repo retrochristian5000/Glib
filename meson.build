@@ -2088,10 +2088,29 @@ glib_conf.set('HAVE_IPV6', have_ipv6)
 # to abort and advise the user to fix their CFLAGS.  It's better to do
 # that then to silently fall back on emulated atomic ops just because
 # the user had the wrong build environment.
-atomictest = '''int main() {
+# The public lock-free contract covers both integers and pointer-sized
+# values. Check the intrinsics used by gatomic.h, not only the availability
+# of a linkable integer compare-and-swap helper.
+atomictest = '''
+#if defined(__clang__) && !defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4)
+#error "GLib atomic macros require four-byte compare-and-swap support"
+#endif
+#if defined(__ATOMIC_SEQ_CST)
+_Static_assert (__atomic_always_lock_free (sizeof (int), 0), "int atomics must be lock-free");
+_Static_assert (__atomic_always_lock_free (sizeof (void *), 0), "pointer atomics must be lock-free");
+#endif
+int main (void) {
   int atomic = 2;
-  __sync_bool_compare_and_swap (&atomic, 2, 3);
-  return 0;
+  void *pointer = &atomic;
+#if defined(__ATOMIC_SEQ_CST)
+  int expected = 2;
+  void *expected_pointer = &atomic;
+  return !__atomic_compare_exchange_n (&atomic, &expected, 3, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST) ||
+         !__atomic_compare_exchange_n (&pointer, &expected_pointer, (void *) 0, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+#else
+  return !__sync_bool_compare_and_swap (&atomic, 2, 3) ||
+         !__sync_bool_compare_and_swap (&pointer, &atomic, (void *) 0);
+#endif
 }
 '''
 
@@ -2113,9 +2132,11 @@ if cc.get_id() == 'msvc' or cc.get_id() == 'clang-cl' or cc.links(atomictest, na
 
   if cc.get_id() == 'gcc' or cc.get_id() == 'clang'
     sync_swap_test = '''
-      int main() {
+      int main (void) {
         int atomic = 2;
+        void *pointer = &atomic;
         __sync_swap (&atomic, 2);
+        __sync_swap (&pointer, (void *) 0);
         return 0;
       }
     '''
