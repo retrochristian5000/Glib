@@ -2274,7 +2274,7 @@ else
   libiconv = dependency('iconv')
 endif
 
-pcre2_req = '>=10.32'
+pcre2_req = '>=10.42'
 pcre2_options = [
   'default_library=static',
   'test=false',
@@ -2291,6 +2291,18 @@ if not pcre2.found()
       pcre2 = cc.find_library('pcre2d-8', required : false)
     else
       pcre2 = cc.find_library('pcre2-8', required : false)
+    endif
+    # The raw MSVC library lookup has no dependency version metadata.
+    # Check the selected headers before allowing this compatibility path.
+    if pcre2.found() and not cc.compiles('''
+      #define PCRE2_CODE_UNIT_WIDTH 8
+      #include <pcre2.h>
+      #if PCRE2_MAJOR < 10 || (PCRE2_MAJOR == 10 && PCRE2_MINOR < 42)
+      #error PCRE2 10.42 or newer is required
+      #endif
+      int main (void) { return 0; }
+      ''', dependencies: pcre2, name: 'Windows PCRE2 headers satisfy minimum version')
+      pcre2 = not_found
     endif
   endif
 endif
@@ -2323,7 +2335,7 @@ subproject('gvdb', default_options: {'tests': false})
 gvdb_dep = dependency('gvdb')
 
 libm = cc.find_library('m', required : false)
-libffi_dep = dependency('libffi', version : '>= 3.0.0', default_options: {'werror': false, 'tests': false, 'doc': false})
+libffi_dep = dependency('libffi', version : '>= 3.4.8', default_options: {'werror': false, 'tests': false, 'doc': false})
 
 libz_dep = dependency('zlib')
 
