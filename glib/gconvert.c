@@ -1029,6 +1029,8 @@ typedef struct _GFilenameCharsetCache GFilenameCharsetCache;
 struct _GFilenameCharsetCache {
   gboolean is_utf8;
   gchar *charset;
+  gchar *filename_encoding;
+  gboolean broken_filenames;
   gchar **filename_charsets;
 };
 
@@ -1037,6 +1039,7 @@ filename_charset_cache_free (gpointer data)
 {
   GFilenameCharsetCache *cache = data;
   g_free (cache->charset);
+  g_free (cache->filename_encoding);
   g_strfreev (cache->filename_charsets);
   g_free (cache);
 }
@@ -1081,51 +1084,59 @@ g_get_filename_charsets (const gchar ***filename_charsets)
   static GPrivate cache_private = G_PRIVATE_INIT (filename_charset_cache_free);
   GFilenameCharsetCache *cache = g_private_get (&cache_private);
   const gchar *charset;
+  const gchar *p;
+  gboolean broken_filenames;
+  gboolean locale_is_utf8;
 
   if (!cache)
     cache = g_private_set_alloc0 (&cache_private, sizeof (GFilenameCharsetCache));
 
-  g_get_charset (&charset);
+  locale_is_utf8 = g_get_charset (&charset);
+  p = g_getenv ("G_FILENAME_ENCODING");
+  broken_filenames = g_getenv ("G_BROKEN_FILENAMES") != NULL;
 
-  if (!(cache->charset && strcmp (cache->charset, charset) == 0))
+  if (g_strcmp0 (cache->charset, charset) != 0 ||
+      g_strcmp0 (cache->filename_encoding, p) != 0 ||
+      cache->broken_filenames != broken_filenames)
     {
-      const gchar *new_charset;
-      const gchar *p;
       gint i;
 
       g_free (cache->charset);
+      g_free (cache->filename_encoding);
       g_strfreev (cache->filename_charsets);
       cache->charset = g_strdup (charset);
-      
-      p = g_getenv ("G_FILENAME_ENCODING");
+      cache->filename_encoding = g_strdup (p);
+      cache->broken_filenames = broken_filenames;
+
       if (p != NULL && p[0] != '\0') 
 	{
 	  cache->filename_charsets = g_strsplit (p, ",", 0);
-	  cache->is_utf8 = (strcmp (cache->filename_charsets[0], "UTF-8") == 0);
+	  cache->is_utf8 = strcmp (cache->filename_charsets[0], "@locale") == 0 ?
+	                   locale_is_utf8 :
+	                   strcmp (cache->filename_charsets[0], "UTF-8") == 0;
 
 	  for (i = 0; cache->filename_charsets[i]; i++)
 	    {
 	      if (strcmp ("@locale", cache->filename_charsets[i]) == 0)
 		{
-		  g_get_charset (&new_charset);
 		  g_free (cache->filename_charsets[i]);
-		  cache->filename_charsets[i] = g_strdup (new_charset);
+		  cache->filename_charsets[i] = g_strdup (charset);
 		}
 	    }
 	}
-      else if (g_getenv ("G_BROKEN_FILENAMES") != NULL)
+      else if (broken_filenames)
 	{
 	  cache->filename_charsets = g_new0 (gchar *, 2);
-	  cache->is_utf8 = g_get_charset (&new_charset);
-	  cache->filename_charsets[0] = g_strdup (new_charset);
+	  cache->is_utf8 = locale_is_utf8;
+	  cache->filename_charsets[0] = g_strdup (charset);
 	}
       else 
 	{
 	  cache->filename_charsets = g_new0 (gchar *, 3);
 	  cache->is_utf8 = TRUE;
 	  cache->filename_charsets[0] = g_strdup ("UTF-8");
-	  if (!g_get_charset (&new_charset))
-	    cache->filename_charsets[1] = g_strdup (new_charset);
+	  if (!locale_is_utf8)
+	    cache->filename_charsets[1] = g_strdup (charset);
 	}
     }
 

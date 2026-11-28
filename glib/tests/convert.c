@@ -988,6 +988,58 @@ test_filename_from_uri_fragment_is_ignored (void)
   test_filename_from_uri_helper ("file:///tmp/foo#bar?baz", "/tmp/foo");
 }
 
+static void
+test_filename_charset_cache (void)
+{
+#ifndef G_OS_WIN32
+  if (g_test_subprocess ())
+    {
+      const gchar **charsets;
+      const gchar *locale_charset;
+      gboolean locale_is_utf8 = g_get_charset (&locale_charset);
+
+      g_assert_true (g_setenv ("G_FILENAME_ENCODING", "UTF-8", TRUE));
+      g_assert_true (g_get_filename_charsets (&charsets));
+      g_assert_cmpstr (charsets[0], ==, "UTF-8");
+
+      g_assert_true (g_setenv ("G_FILENAME_ENCODING", "US-ASCII", TRUE));
+      g_assert_false (g_get_filename_charsets (&charsets));
+      g_assert_cmpstr (charsets[0], ==, "US-ASCII");
+
+      g_assert_true (g_setenv ("G_FILENAME_ENCODING", "@locale", TRUE));
+      g_assert_cmpint (g_get_filename_charsets (&charsets), ==, locale_is_utf8);
+      g_assert_cmpstr (charsets[0], ==, locale_charset);
+
+      g_unsetenv ("G_FILENAME_ENCODING");
+      g_unsetenv ("G_BROKEN_FILENAMES");
+      g_assert_true (g_get_filename_charsets (&charsets));
+      g_assert_cmpstr (charsets[0], ==, "UTF-8");
+
+      g_assert_true (g_setenv ("G_BROKEN_FILENAMES", "", TRUE));
+      g_assert_cmpint (g_get_filename_charsets (&charsets), ==, locale_is_utf8);
+      g_assert_cmpstr (charsets[0], ==, locale_charset);
+
+      g_unsetenv ("G_BROKEN_FILENAMES");
+      g_assert_true (g_get_filename_charsets (&charsets));
+      g_assert_cmpstr (charsets[0], ==, "UTF-8");
+      return;
+    }
+
+  const gchar *encodings[] = { "UTF-8", "US-ASCII" };
+  for (gsize i = 0; i < G_N_ELEMENTS (encodings); i++)
+    {
+      gchar **env = g_get_environ ();
+      env = g_environ_setenv (env, "CHARSET", encodings[i], TRUE);
+      g_test_trap_subprocess_with_envp (NULL, (const gchar * const *) env,
+                                       0, G_TEST_SUBPROCESS_DEFAULT);
+      g_test_trap_assert_passed ();
+      g_strfreev (env);
+    }
+#else
+  g_test_skip ("Filename encoding environment variables are ignored on Windows");
+#endif
+}
+
 int
 main (int argc, char *argv[])
 {
@@ -999,6 +1051,7 @@ main (int argc, char *argv[])
   g_test_add_func ("/conversion/byte-order", test_byte_order);
   g_test_add_func ("/conversion/unicode", test_unicode_conversions);
   g_test_add_func ("/conversion/filename-utf8", test_filename_utf8);
+  g_test_add_func ("/conversion/filename-charset-cache", test_filename_charset_cache);
   g_test_add_func ("/conversion/filename-display", test_filename_display);
   g_test_add_func ("/conversion/convert-embedded-nul", test_convert_embedded_nul);
   g_test_add_func ("/conversion/locale-to-utf8/embedded-nul", test_locale_to_utf8_embedded_nul);
