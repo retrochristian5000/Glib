@@ -418,13 +418,10 @@ headers = [
   'inttypes.h',
   'libproc.h',
   'limits.h',
-  'linux/netlink.h',
   'locale.h',
   'mach/mach_time.h',
   'memory.h',
   'mntent.h',
-  'netlink/netlink.h',
-  'netlink/netlink_route.h',
   'poll.h',
   'pwd.h',
   'sched.h',
@@ -469,6 +466,13 @@ headers = [
   'wchar.h',
   'xlocale.h',
 ]
+
+# Native Darwin and Win32 do not provide the kernel Netlink routing ABI.
+# Do not enable it merely because foreign SDK or compatibility headers exist.
+# Other Unix hosts may provide a native Netlink implementation.
+if host_system not in ['darwin', 'windows']
+  headers += ['linux/netlink.h', 'netlink/netlink.h', 'netlink/netlink_route.h']
+endif
 
 foreach h : headers
   if cc.has_header(h)
