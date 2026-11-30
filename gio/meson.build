@@ -870,7 +870,13 @@ if have_bash
   bash_comp_inst_dir = ''
   if bash_comp_dep.found()
     bash_comp_dir_override = bash_comp_dep.version().version_compare('>= 2.10') ? ['datadir', get_option('datadir')] : ['prefix', get_option('prefix')]
-    bash_comp_inst_dir = bash_comp_dep.get_variable('completionsdir', pkgconfig_define: bash_comp_dir_override)
+    # Without a default, get_variable() raises an error for missing metadata.
+    # https://mesonbuild.com/Reference-manual_returned_dep.html#depget_variable
+    bash_comp_inst_dir = bash_comp_dep.get_variable(
+      pkgconfig: 'completionsdir',
+      pkgconfig_define: bash_comp_dir_override,
+      default_value: '',
+    )
   endif
 
   if bash_comp_inst_dir == ''
