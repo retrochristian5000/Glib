@@ -667,7 +667,7 @@ else
   warning_c_link_args = []
 endif
 
-add_project_arguments(cc.get_supported_arguments(warning_c_args), language: ['c', 'objc'])
+add_project_arguments(cc.get_supported_arguments(warning_c_args), language: 'c')
 if have_cxx
   add_project_arguments(cxx.get_supported_arguments(warning_cxx_args), language: ['cpp', 'objcpp'])
 endif
@@ -1019,6 +1019,8 @@ glib_have_cocoa = false
 if host_system == 'darwin' and subsystem == 'macos'
   add_languages('objc', native: false, required: true)
   objcc = meson.get_compiler('objc')
+  # The C and Objective-C drivers may support different warnings.
+  add_project_arguments(objcc.get_supported_arguments(warning_c_args), language: 'objc')
   if not objcc.compiles('''#include <AvailabilityMacros.h>
                            #if MAC_OS_X_VERSION_MIN_REQUIRED < 101300
                            #error message "GLib requires macOS 10.13 or later."
