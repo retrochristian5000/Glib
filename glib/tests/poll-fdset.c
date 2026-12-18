@@ -7,6 +7,12 @@
 #ifdef G_OS_WIN32
 
 static void
+test_error_only_poll (void)
+{
+  g_test_skip ("Test exercises Unix-only APIs");
+}
+
+static void
 test_high_fd_poll (void)
 {
   g_test_summary ("Validate that g_poll() handles descriptors beyond FD_SETSIZE.");
@@ -20,6 +26,29 @@ test_high_fd_poll (void)
 #include <sys/select.h>
 #include <sys/types.h>
 #include <unistd.h>
+
+static void
+test_error_only_poll (void)
+{
+  GPollFD poll_fds[2];
+  int pipefd[2];
+  char byte = 'G';
+
+  g_test_summary ("A readable pipe does not wake an error-only poll entry");
+
+  g_assert_no_errno (pipe (pipefd));
+  g_assert_cmpint (write (pipefd[1], &byte, 1), ==, 1);
+
+  poll_fds[0] = (GPollFD) { pipefd[0], G_IO_IN, 0 };
+  poll_fds[1] = (GPollFD) { pipefd[0], G_IO_ERR | G_IO_HUP, G_IO_IN };
+
+  g_assert_cmpint (g_poll (poll_fds, G_N_ELEMENTS (poll_fds), 0), ==, 1);
+  g_assert_cmpint (poll_fds[0].revents, ==, G_IO_IN);
+  g_assert_cmpint (poll_fds[1].revents, ==, 0);
+
+  close (pipefd[0]);
+  close (pipefd[1]);
+}
 
 static void
 test_high_fd_poll (void)
@@ -81,5 +110,6 @@ main (int argc,
 {
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/glib/poll/high-fd", test_high_fd_poll);
+  g_test_add_func ("/glib/poll/error-only", test_error_only_poll);
   return g_test_run ();
 }

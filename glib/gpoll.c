@@ -619,7 +619,8 @@ g_poll (GPollFD *fds,
     for (f = fds; f < f_end; ++f)
       {
         f->revents = 0;
-        if (f->fd >= 0)
+        /* Only these descriptors were included in the sets above. */
+        if (f->fd >= 0 && (f->events & poll_events))
           {
             if (FD_ISSET (f->fd, rset))
               f->revents |= G_IO_IN;
