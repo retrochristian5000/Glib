@@ -1013,7 +1013,7 @@ if host_system == 'linux'
   endif
 endif
 
-osx_ldflags = []
+glib_cocoa_deps = []
 glib_have_carbon = false
 glib_have_cocoa = false
 if host_system == 'darwin' and subsystem == 'macos'
@@ -1047,7 +1047,7 @@ if host_system == 'darwin' and subsystem == 'macos'
 
   if glib_have_cocoa
     glib_conf.set('HAVE_COCOA', true)
-    osx_ldflags += ['-Wl,-framework,Foundation', '-Wl,-framework,AppKit']
+    glib_cocoa_deps = [dependency('appleframeworks', modules: ['Foundation', 'CoreFoundation', 'AppKit'])]
   endif
 endif
 
@@ -2429,8 +2429,10 @@ else
       libintl_deps += [libintl]
     else
       libintl_iconv = cc.find_library('iconv', required : false)
-      if libintl_iconv.found() and cc.has_function('ngettext', args : osx_ldflags, dependencies : [libintl, libintl_iconv], prefix: libintl_prefix)
-        libintl_deps += [libintl, libintl_iconv]
+      # Keep the link probe and its consumers on the same dependency set.
+      libintl_iconv_deps = [libintl, libintl_iconv] + glib_cocoa_deps
+      if libintl_iconv.found() and cc.has_function('ngettext', dependencies: libintl_iconv_deps, prefix: libintl_prefix)
+        libintl_deps += libintl_iconv_deps
       else
         libintl_pthread = cc.find_library('pthread', required : false)
         if libintl_pthread.found() and cc.has_function('ngettext', dependencies : [libintl, libintl_pthread], prefix: libintl_prefix)

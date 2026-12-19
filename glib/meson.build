@@ -395,8 +395,7 @@ endif
 
 if glib_have_cocoa
   glib_sources += files('gosxutils.m')
-  framework_dep = dependency('appleframeworks', modules : ['Foundation', 'CoreFoundation', 'AppKit'])
-  platform_deps += [framework_dep]
+  platform_deps += glib_cocoa_deps
 endif
 
 if glib_have_carbon
