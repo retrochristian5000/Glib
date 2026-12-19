@@ -79,6 +79,10 @@ g_isnan (double d)
 #endif
 }
 
+#ifdef __APPLE__
+gchar *g_get_macos_version_id (void);
+#endif
+
 G_END_DECLS
 
 #endif /* __G_UTILS_PRIVATE_H__ */

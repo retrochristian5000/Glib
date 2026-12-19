@@ -1,0 +1,39 @@
+name: GLib Meson macOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Install native build dependencies
+        run: brew install meson ninja pkgconf libffi pcre2 zlib gettext
+      - name: Configure native Meson build
+        shell: bash
+        run: |
+          PKG_CONFIG_PATH="$(brew --prefix libffi)/lib/pkgconfig"
+          PKG_CONFIG_PATH="$PKG_CONFIG_PATH:$(brew --prefix pcre2)/lib/pkgconfig"
+          export PKG_CONFIG_PATH="$PKG_CONFIG_PATH:$(brew --prefix zlib)/lib/pkgconfig"
+          CC=/usr/bin/clang OBJC=/usr/bin/clang meson setup build \
+            --wrap-mode=nofallback -Dnls=disabled -Dintrospection=disabled \
+            -Dman-pages=disabled -Dsysprof=disabled -Ddtrace=disabled \
+            -Dwhp_gettext_prefix="$(brew --prefix gettext)"
+      - name: Verify GLib utility tests on macOS
+        run: meson test -C build --print-errorlogs utils
+      - name: Upload build and test diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: glib-macos-logs
+          path: build/meson-logs/

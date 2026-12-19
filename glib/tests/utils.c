@@ -1007,7 +1007,13 @@ test_os_info (void)
                   G_OS_INFO_KEY_NAME,
                   name == NULL ? "(null)" : name);
 
-#if defined (G_OS_WIN32) || defined (__APPLE__)
+#if defined (HAVE_COCOA)
+  gchar *version = g_get_os_info (G_OS_INFO_KEY_VERSION_ID);
+  g_assert_cmpstr (name, ==, "macOS");
+  g_assert_nonnull (version);
+  g_assert_true (g_regex_match_simple ("^[0-9]+\\.[0-9]+\\.[0-9]+$", version, 0, 0));
+  g_free (version);
+#elif defined (G_OS_WIN32) || defined (__APPLE__)
   /* These OSs have a special case so NAME should always succeed */
   g_assert_nonnull (name);
 #elif defined (G_OS_UNIX)

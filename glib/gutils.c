@@ -98,6 +98,10 @@
 #include <langinfo.h>
 #endif
 
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
+
 /**
  * g_memmove: 
  * @dest: the destination address to copy the bytes to.
@@ -1688,9 +1692,26 @@ g_get_os_info (const gchar *key_name)
 {
 #if defined (__APPLE__)
   if (g_strcmp0 (key_name, G_OS_INFO_KEY_NAME) == 0)
-    return g_strdup ("macOS");
-  else
-    return NULL;
+    {
+#if TARGET_OS_OSX || (defined (TARGET_OS_MACCATALYST) && TARGET_OS_MACCATALYST)
+      return g_strdup ("macOS");
+#elif TARGET_OS_TV
+      return g_strdup ("tvOS");
+#elif TARGET_OS_WATCH
+      return g_strdup ("watchOS");
+#elif defined (TARGET_OS_VISION) && TARGET_OS_VISION
+      return g_strdup ("visionOS");
+#elif TARGET_OS_IOS
+      return g_strdup ("iOS");
+#else
+      return g_strdup ("Darwin");
+#endif
+    }
+#ifdef HAVE_COCOA
+  if (g_strcmp0 (key_name, G_OS_INFO_KEY_VERSION_ID) == 0)
+    return g_get_macos_version_id ();
+#endif
+  return NULL;
 #elif defined (G_OS_UNIX)
   const gchar * const os_release_files[] = { "/etc/os-release", "/usr/lib/os-release" };
   gsize i;

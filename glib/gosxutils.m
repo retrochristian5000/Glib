@@ -19,6 +19,7 @@
 
 #include <Foundation/Foundation.h>
 #include "gutils.h"
+#include "gutilsprivate.h"
 #include "gstrfuncs.h"
 
 void load_user_special_dirs_macos (gchar **table);
@@ -42,16 +43,33 @@ find_folder (NSSearchPathDirectory type)
   return filename;
 }
 
+gchar *
+g_get_macos_version_id (void)
+{
+  @autoreleasepool
+    {
+      NSOperatingSystemVersion version = [[NSProcessInfo processInfo] operatingSystemVersion];
+      return g_strdup_printf ("%ld.%ld.%ld",
+                              (long) version.majorVersion,
+                              (long) version.minorVersion,
+                              (long) version.patchVersion);
+    }
+}
+
 void
 load_user_special_dirs_macos (gchar **table)
 {
-  table[G_USER_DIRECTORY_DESKTOP] = find_folder (NSDesktopDirectory);
-  table[G_USER_DIRECTORY_DOCUMENTS] = find_folder (NSDocumentDirectory);
-  table[G_USER_DIRECTORY_DOWNLOAD] = find_folder (NSDownloadsDirectory);
-  table[G_USER_DIRECTORY_MUSIC] = find_folder (NSMusicDirectory);
-  table[G_USER_DIRECTORY_PICTURES] = find_folder (NSPicturesDirectory);
-  table[G_USER_DIRECTORY_PUBLIC_SHARE] = find_folder (NSSharedPublicDirectory);
-  table[G_USER_DIRECTORY_TEMPLATES] = NULL;
-  table[G_USER_DIRECTORY_VIDEOS] = find_folder (NSMoviesDirectory);
-  table[G_USER_DIRECTORY_PROJECTS] = find_folder (NSDocumentDirectory);
+  /* GLib callers do not necessarily have a Cocoa autorelease pool. */
+  @autoreleasepool
+    {
+      table[G_USER_DIRECTORY_DESKTOP] = find_folder (NSDesktopDirectory);
+      table[G_USER_DIRECTORY_DOCUMENTS] = find_folder (NSDocumentDirectory);
+      table[G_USER_DIRECTORY_DOWNLOAD] = find_folder (NSDownloadsDirectory);
+      table[G_USER_DIRECTORY_MUSIC] = find_folder (NSMusicDirectory);
+      table[G_USER_DIRECTORY_PICTURES] = find_folder (NSPicturesDirectory);
+      table[G_USER_DIRECTORY_PUBLIC_SHARE] = find_folder (NSSharedPublicDirectory);
+      table[G_USER_DIRECTORY_TEMPLATES] = NULL;
+      table[G_USER_DIRECTORY_VIDEOS] = find_folder (NSMoviesDirectory);
+      table[G_USER_DIRECTORY_PROJECTS] = find_folder (NSDocumentDirectory);
+    }
 }
