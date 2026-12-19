@@ -105,6 +105,22 @@ if host_system == 'darwin'
   endif
 endif
 
+if get_option('whp_require_arm64e') and not is_macos
+  error('whp_require_arm64e is only supported for desktop macOS targets.')
+endif
+if is_macos
+  # Meson groups arm64 and arm64e in the same CPU family. The effective
+  # compiler flags, not the family or the compiler executable, select the ABI.
+  macos_c_arm64e = cc.get_define('__arm64e__') != ''
+  require_arm64e = get_option('whp_require_arm64e') or (meson.is_cross_build() and host_machine.cpu() == 'arm64e')
+  if require_arm64e and not macos_c_arm64e
+    error('GLib requires an arm64e C compiler target; check the C compiler and target flags.')
+  endif
+  if have_cxx and (cxx.get_define('__arm64e__') != '') != macos_c_arm64e
+    error('GLib C++ and C compiler targets disagree on the arm64e ABI. Use matching target flags.')
+  endif
+endif
+
 glib_version = meson.project_version()
 glib_api_version = '2.0'
 version_arr = glib_version.split('.')
@@ -1037,6 +1053,9 @@ if is_macos
   objcc = meson.get_compiler('objc')
   if not objcc.compiles(apple_target_check, name: 'Objective-C compiler targets desktop macOS')
     error('Objective-C compiler must target desktop macOS, like the C compiler. Check the Objective-C target and SDK.')
+  endif
+  if (objcc.get_define('__arm64e__') != '') != macos_c_arm64e
+    error('GLib Objective-C and C compiler targets disagree on the arm64e ABI. Use matching target flags.')
   endif
   # The C and Objective-C drivers may support different warnings.
   add_project_arguments(objcc.get_supported_arguments(warning_c_args), language: 'objc')

@@ -162,3 +162,8 @@ option('file_monitor_backend',
        choices : ['auto', 'inotify', 'kqueue', 'libinotify-kqueue', 'win32'],
        value : 'auto',
        description : 'The name of the system API to use as a GFileMonitor backend')
+
+option('whp_require_arm64e',
+       type : 'boolean',
+       value : false,
+       description : 'Require the arm64e ABI when building GLib for desktop macOS')

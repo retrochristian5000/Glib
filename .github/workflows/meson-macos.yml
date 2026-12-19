@@ -19,6 +19,17 @@ jobs:
           submodules: true
       - name: Install native build dependencies
         run: brew install meson ninja pkgconf libffi pcre2 zlib gettext
+      - name: Reject a plain arm64 compiler target when arm64e is required
+        shell: bash
+        run: |
+          set -euo pipefail
+          if CC=/usr/bin/clang CFLAGS='-arch arm64' meson setup wrong-abi \
+              --wrap-mode=nofallback -Dwhp_require_arm64e=true >wrong-abi.log 2>&1; then
+            cat wrong-abi.log
+            exit 1
+          fi
+          cat wrong-abi.log
+          grep -F 'GLib requires an arm64e C compiler target' wrong-abi.log
       - name: Configure native Meson build
         shell: bash
         run: |
@@ -36,4 +47,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: glib-macos-logs
-          path: build/meson-logs/
+          path: |
+            build/meson-logs/
+            wrong-abi.log
