@@ -89,6 +89,22 @@ elif host_system == 'ios'
   subsystem = 'ios'
 endif
 
+# Cross files select desktop-only sources and frameworks through the
+# subsystem. The C and Objective-C drivers must agree with that selection.
+is_macos = host_system == 'darwin' and subsystem == 'macos'
+if host_system == 'darwin'
+  apple_target_check = '''
+    #include <TargetConditionals.h>
+    #if !defined(TARGET_OS_OSX) || TARGET_OS_OSX != @0@
+    #error The compiler and Meson disagree on the desktop macOS target.
+    #endif
+  '''.format(is_macos ? '1' : '0')
+  if not cc.compiles(apple_target_check, name: 'C compiler matches Apple subsystem')
+    error('C compiler target does not match Darwin subsystem: ' + subsystem +
+          '. Check the SDK, compiler target, and host_machine.subsystem in the Meson cross file.')
+  endif
+endif
+
 glib_version = meson.project_version()
 glib_api_version = '2.0'
 version_arr = glib_version.split('.')
@@ -155,7 +171,7 @@ glib_localstatedir = glib_prefix / get_option('localstatedir')
 
 if get_option('runtime_dir') != ''
   glib_runstatedir = glib_prefix / get_option('runtime_dir')
-elif host_system == 'darwin' and subsystem == 'macos'
+elif is_macos
   # macOS uses /var/run for system runtime state, not Linux's /run.
   # Keep this unprefixed so clients can find system services.
   glib_runstatedir = '/var/run'
@@ -1016,9 +1032,12 @@ endif
 glib_cocoa_deps = []
 glib_have_carbon = false
 glib_have_cocoa = false
-if host_system == 'darwin' and subsystem == 'macos'
+if is_macos
   add_languages('objc', native: false, required: true)
   objcc = meson.get_compiler('objc')
+  if not objcc.compiles(apple_target_check, name: 'Objective-C compiler targets desktop macOS')
+    error('Objective-C compiler must target desktop macOS, like the C compiler. Check the Objective-C target and SDK.')
+  endif
   # The C and Objective-C drivers may support different warnings.
   add_project_arguments(objcc.get_supported_arguments(warning_c_args), language: 'objc')
   if not objcc.compiles('''#include <AvailabilityMacros.h>
@@ -2380,7 +2399,7 @@ libintl_deps = []
 libintl_prefix = '#include <libintl.h>'
 whp_gettext_prefix = get_option('whp_gettext_prefix')
 if whp_gettext_prefix != ''
-  if host_system != 'darwin' or subsystem != 'macos' or meson.is_cross_build()
+  if not is_macos or meson.is_cross_build()
     error('whp_gettext_prefix requires a native macOS build')
   endif
   if not fs.is_absolute(whp_gettext_prefix)
