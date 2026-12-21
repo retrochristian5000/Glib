@@ -830,6 +830,41 @@ test_generic_marshaller_signal_2 (void)
   g_object_unref (test);
 }
 
+/* g_signal_emitv() skips the va_list marshaller, so this reaches
+ * g_cclosure_marshal_generic(). Each enum argument needs its own
+ * temporary even when the return type did not use one. */
+static void
+test_generic_marshaller_signal_2_emitv (void)
+{
+  GValue args[6] = { G_VALUE_INIT, };
+  Test *test;
+  guint signal_id;
+  gsize i;
+
+  test = g_object_new (test_get_type (), NULL);
+  signal_id = g_signal_lookup ("generic-marshaller-2", test_get_type ());
+  g_signal_connect (test, "generic-marshaller-2", G_CALLBACK (on_generic_marshaller_2), NULL);
+
+  g_value_init (&args[0], test_get_type ());
+  g_value_set_object (&args[0], test);
+  g_value_init (&args[1], G_TYPE_INT);
+  g_value_set_int (&args[1], 42);
+  g_value_init (&args[2], test_enum_get_type ());
+  g_value_set_enum (&args[2], TEST_ENUM_BAR);
+  g_value_init (&args[3], G_TYPE_INT);
+  g_value_set_int (&args[3], 43);
+  g_value_init (&args[4], test_unsigned_enum_get_type ());
+  g_value_set_enum (&args[4], TEST_UNSIGNED_ENUM_BAR);
+  g_value_init (&args[5], G_TYPE_INT);
+  g_value_set_int (&args[5], 44);
+
+  g_signal_emitv (args, signal_id, 0, NULL);
+
+  for (i = 0; i < G_N_ELEMENTS (args); i++)
+    g_value_unset (&args[i]);
+  g_object_unref (test);
+}
+
 static TestEnum
 on_generic_marshaller_enum_return_signed_1 (Test *obj)
 {
@@ -2358,6 +2393,7 @@ main (int argc,
   g_test_add_func ("/gobject/signals/destroy-target-object", test_destroy_target_object);
   g_test_add_func ("/gobject/signals/generic-marshaller-1", test_generic_marshaller_signal_1);
   g_test_add_func ("/gobject/signals/generic-marshaller-2", test_generic_marshaller_signal_2);
+  g_test_add_func ("/gobject/signals/generic-marshaller-2-emitv", test_generic_marshaller_signal_2_emitv);
   g_test_add_func ("/gobject/signals/generic-marshaller-enum-return-signed", test_generic_marshaller_signal_enum_return_signed);
   g_test_add_func ("/gobject/signals/generic-marshaller-enum-return-unsigned", test_generic_marshaller_signal_enum_return_unsigned);
   g_test_add_func ("/gobject/signals/generic-marshaller-int-return", test_generic_marshaller_signal_int_return);
