@@ -19,6 +19,8 @@ jobs:
           submodules: true
       - name: Install native build dependencies
         run: brew install meson ninja pkgconf libffi pcre2 zlib gettext
+      - name: Check macOS and mobile Apple API policy
+        run: python3 glib/tests/whp-apple-api-policy.py
       - name: Reject a plain arm64 compiler target when arm64e is required
         shell: bash
         run: |

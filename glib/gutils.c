@@ -51,9 +51,6 @@
 #ifdef HAVE_SYS_PARAM_H
 #include <sys/param.h>
 #endif
-#ifdef HAVE_CRT_EXTERNS_H 
-#include <crt_externs.h> /* for _NSGetEnviron */
-#endif
 #ifdef HAVE_SYS_AUXV_H
 #include <sys/auxv.h>
 #endif

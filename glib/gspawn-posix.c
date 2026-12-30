@@ -38,7 +38,7 @@
 #include <spawn.h>
 #endif /* HAVE_SPAWN_H */
 
-#ifdef HAVE_CRT_EXTERNS_H
+#ifdef HAVE__NSGETENVIRON
 #include <crt_externs.h> /* for _NSGetEnviron */
 #endif
 
@@ -69,11 +69,6 @@
 #include "gutils.h"
 #include "glibintl.h"
 #include "glib-unix.h"
-
-#if defined(__APPLE__) && defined(HAVE_LIBPROC_H)
-#include <libproc.h>
-#include <sys/proc_info.h>
-#endif
 
 #define INHERITS_OR_NULL_STDIN  (G_SPAWN_STDIN_FROM_DEV_NULL | G_SPAWN_CHILD_INHERITS_STDIN)
 #define INHERITS_OR_NULL_STDOUT (G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_CHILD_INHERITS_STDOUT)

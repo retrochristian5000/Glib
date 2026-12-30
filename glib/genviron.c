@@ -30,7 +30,7 @@
 
 #include <stdlib.h>
 #include <string.h>
-#ifdef HAVE_CRT_EXTERNS_H
+#ifdef HAVE__NSGETENVIRON
 #include <crt_externs.h> /* for _NSGetEnviron */
 #endif
 #ifdef G_OS_WIN32

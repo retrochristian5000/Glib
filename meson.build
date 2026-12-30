@@ -449,7 +449,6 @@ headers = [
   'grp.h',
   'intsafe.h',
   'inttypes.h',
-  'libproc.h',
   'limits.h',
   'locale.h',
   'mach/mach_time.h',
@@ -514,6 +513,23 @@ foreach h : headers
     glib_conf_prefix = glib_conf_prefix + '#define @0@ 1\n'.format(define)
   endif
 endforeach
+
+# libproc is a desktop macOS optimization, not an iOS fallback. Check
+# the actual descriptor enumeration API, rather than accepting a header
+# from another SDK or an unavailable symbol.
+if is_macos and cc.links('''#include <sys/types.h>
+#include <unistd.h>
+#include <libproc.h>
+#include <sys/proc_info.h>
+int main(void) {
+  struct proc_fdinfo info;
+  return proc_pidinfo(getpid(), PROC_PIDLISTFDS, 0, &info,
+                      PROC_PIDLISTFD_SIZE) < 0;
+}
+''', args: cc.get_supported_arguments('-Werror=unguarded-availability'),
+     name: 'macOS proc_pidinfo descriptor enumeration')
+  glib_conf.set('HAVE_PROC_PIDINFO', 1)
+endif
 
 # FreeBSD includes a malloc.h which always throws compilation error, so we have
 # to use check_header() rather than has_header().
@@ -823,7 +839,7 @@ functions = [
 
 # _NSGetEnviron is available on iOS too, but its usage gets apps rejected from
 # the app store since it's considered 'private API'
-if host_system == 'darwin'
+if is_macos
   functions += ['_NSGetEnviron']
 endif
 
